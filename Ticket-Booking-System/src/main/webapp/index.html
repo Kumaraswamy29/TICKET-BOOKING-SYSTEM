@@ -1,0 +1,337 @@
+<!DOCTYPE html>
+<html>
+<head>
+<title>Ticket Booking System</title>
+
+<style>
+
+@import url('https://fonts.googleapis.com/css2?family=Poppins:wght@300;500;700&display=swap');
+
+body{
+    font-family:'Poppins',sans-serif;
+    background: radial-gradient(circle at top,#141E30,#243B55);
+    min-height:100vh;
+    margin:0;
+    display:flex;
+    justify-content:center;
+    align-items:center;
+}
+
+/* Glass card */
+.container{
+    width:850px;
+    background: rgba(255,255,255,0.1);
+    padding:45px;
+    border-radius:25px;
+    backdrop-filter: blur(12px);
+    box-shadow: 0 0 40px rgba(0,0,0,.4);
+    color:white;
+    border:1px solid rgba(255,255,255,0.2);
+}
+
+/* headings */
+h2{
+    text-align:center;
+    margin-bottom:20px;
+    letter-spacing:1px;
+}
+
+/* floating inputs */
+.input-container input{
+    width:100%;
+    padding:14px 12px;
+    border-radius:10px;
+    border:1px solid rgba(255,255,255,0.3);
+    background:rgba(255,255,255,0.08);
+    color:white;
+}
+
+.input-container label{
+    color:#ddd;
+}
+
+/* button */
+button,input[type=submit]{
+    background:linear-gradient(45deg,#00ffd5,#00a2ff);
+    padding:14px;
+    border-radius:12px;
+    border:none;
+    color:black;
+    font-weight:bold;
+    cursor:pointer;
+    box-shadow:0 0 15px #00bfff;
+}
+
+button:hover{
+    transform:scale(1.05);
+}
+
+/* seat layout */
+.seats{
+    display:grid;
+    gap:14px;
+    justify-content:center;
+}
+
+/* seat tile */
+.seat{
+    width:50px;
+    height:50px;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    border-radius:10px;
+    font-weight:bold;
+    border:1px solid rgba(255,255,255,0.2);
+    cursor:pointer;
+    transition:.2s;
+}
+
+/* categories */
+.row-premium .seat{background:#9C27B0;}
+.row-standard .seat{background:#2196F3;}
+.row-economy  .seat{background:#26A69A;}
+
+/* real-time glow animation */
+.seat.selected{
+    background:#ffeb3b;
+    color:black;
+    box-shadow:0 0 18px #ffee58;
+}
+
+.seat:hover:not(.occupied){
+    transform:scale(1.2) translateY(-6px);
+}
+
+/* blocked seat */
+.seat.occupied{
+    background:#ff1744;
+    cursor:not-allowed;
+    box-shadow:0 0 10px #ff1744;
+}
+
+
+
+/* legend */
+.legend{
+    display:flex;
+    gap:18px;
+    justify-content:center;
+    flex-wrap:wrap;
+}
+.legend-color{
+    width:18px;height:18px;border-radius:5px;
+}
+
+.legend-premium{background:#9C27B0;}
+.legend-standard{background:#2196F3;}
+.legend-economy{background:#26A69A;}
+.legend-occupied{background:#ff1744;}
+
+.hidden{display:none}
+
+.summary{
+    background:#ffffff10;
+    border:1px solid rgba(255,255,255,0.2);
+    border-radius:12px;
+    padding:15px;
+}
+
+</style>
+</head>
+
+<body>
+
+<div class="container">
+
+<!-- STEP 1 -->
+<div id="step1">
+<h2>Enter Your Details</h2>
+
+<div class="input-container">
+<input id="name" placeholder=" " required>
+<label>Name</label>
+</div>
+
+<div class="input-container">
+<input id="age" type="number" placeholder=" " required>
+<label>Age</label>
+</div>
+
+<div class="input-container">
+<input id="email" type="email" placeholder=" " required>
+<label>Email</label>
+</div>
+
+<div class="input-container">
+<input id="phone" placeholder=" " required>
+<label>Phone</label>
+</div>
+
+<button id="nextBtn">Next: Select Seats</button>
+</div>
+
+<!-- STEP 2 -->
+<div id="step2" class="hidden">
+
+<h2>Select Your Seats</h2>
+
+
+
+<p class="selected-seat">Selected Seats: None</p>
+<p class="total-price">Total Price: ₹0</p>
+
+<div id="seatsContainer"></div>
+
+<div class="legend">
+<div><span class="legend-color legend-premium"></span> Premium ₹1500</div>
+<div><span class="legend-color legend-standard"></span> Standard ₹1000</div>
+<div><span class="legend-color legend-economy"></span> Economy ₹700</div>
+<div><span class="legend-color legend-occupied"></span> Occupied</div>
+</div>
+
+<button id="confirmBtn">Confirm Booking</button>
+</div>
+
+<!-- STEP 3 -->
+<div id="summaryContainer" class="hidden">
+<h2>Booking Summary</h2>
+
+<div class="summary" id="summary"></div>
+
+<form action="BookingServlet" method="post">
+
+<input type="hidden" name="name" id="fName">
+<input type="hidden" name="age" id="fAge">
+<input type="hidden" name="email" id="fEmail">
+<input type="hidden" name="phone" id="fPhone">
+<input type="hidden" name="seatNumbers" id="fSeats">
+<input type="hidden" name="totalPrice" id="fPrice">
+
+<input type="submit" value="Submit Booking">
+
+</form>
+</div>
+
+</div>
+
+<script>
+const step1=document.getElementById("step1");
+const step2=document.getElementById("step2");
+const summaryContainer=document.getElementById("summaryContainer");
+
+const nextBtn=document.getElementById("nextBtn");
+const confirmBtn=document.getElementById("confirmBtn");
+
+const nameField=document.getElementById("name");
+const ageField=document.getElementById("age");
+const emailField=document.getElementById("email");
+const phoneField=document.getElementById("phone");
+
+const selectedSeatDisplay=document.querySelector(".selected-seat");
+const totalPriceDisplay=document.querySelector(".total-price");
+
+let selectedSeats=[];
+let totalPrice=0;
+const maxSeats=5;
+
+const seatPrices={Premium:1500,Standard:1000,Economy:700};
+
+const rows=[
+{type:"Premium",count:5,className:"row-premium",start:1},
+{type:"Standard",count:8,className:"row-standard",start:6},
+{type:"Economy",count:7,className:"row-economy",start:14}
+];
+
+const occupiedSeats = [];// example blocked seats
+
+const seatsContainer=document.getElementById("seatsContainer");
+
+/* render seat grid */
+rows.forEach(row=>{
+    const rowDiv=document.createElement("div");
+    rowDiv.classList.add(row.className,"seats");
+
+    rowDiv.style.gridTemplateColumns=`repeat(${row.count},50px)`;
+
+    for(let i=0;i<row.count;i++){
+        const seatNumber=row.start+i;
+        const seat=document.createElement("div");
+        seat.classList.add("seat");
+        seat.innerText=seatNumber;
+        seat.dataset.type=row.type;
+
+        if(occupiedSeats.includes(seatNumber))
+            seat.classList.add("occupied");
+
+        seat.addEventListener("click",()=>{
+
+            if(seat.classList.contains("occupied")) return;
+
+            if(seat.classList.contains("selected")){
+                seat.classList.remove("selected");
+                selectedSeats=selectedSeats.filter(s=>s.number!==seatNumber);
+            } else {
+                if(selectedSeats.length>=maxSeats){
+                    alert(`You can select maximum ${maxSeats} seats`);
+                    return;
+                }
+                seat.classList.add("selected");
+                selectedSeats.push({number:seatNumber,type:row.type});
+            }
+
+            selectedSeatDisplay.innerText=
+                selectedSeats.length>0
+                ? "Selected Seats: "+selectedSeats.map(s=>s.number).join(", ")
+                : "Selected Seats: None";
+
+            totalPrice=selectedSeats.reduce((sum,s)=>sum+seatPrices[s.type],0);
+            totalPriceDisplay.innerText=`Total Price: ₹${totalPrice}`;
+        });
+
+        rowDiv.appendChild(seat);
+    }
+
+    seatsContainer.appendChild(rowDiv);
+});
+
+nextBtn.addEventListener("click",e=>{
+    e.preventDefault();
+
+    if(!nameField.value||!ageField.value||!emailField.value||!phoneField.value){
+        alert("Please fill all details");
+        return;
+    }
+
+    step1.classList.add("hidden");
+    step2.classList.remove("hidden");
+});
+
+confirmBtn.addEventListener("click",()=>{
+
+    if(selectedSeats.length===0){
+        alert("Please select at least one seat");
+        return;
+    }
+
+    step2.classList.add("hidden");
+    summaryContainer.classList.remove("hidden");
+
+    document.getElementById("summary").innerHTML=
+        `Name: ${nameField.value}<br>
+         Age: ${ageField.value}<br>
+         Email: ${emailField.value}<br>
+         Phone: ${phoneField.value}<br>
+         Seats: ${selectedSeats.map(s=>s.number).join(", ")}<br>
+         Total Price: ₹${totalPrice}`;
+
+    document.getElementById("fName").value=nameField.value;
+    document.getElementById("fAge").value=ageField.value;
+    document.getElementById("fEmail").value=emailField.value;
+    document.getElementById("fPhone").value=phoneField.value;
+    document.getElementById("fSeats").value=selectedSeats.map(s=>s.number).join(",");
+    document.getElementById("fPrice").value=totalPrice;
+});
+</script>
+</body>
+</html>
